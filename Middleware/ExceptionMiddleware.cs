@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using QuotesApi.Models;
 
 namespace QuotesApi.Middleware;
 
@@ -28,11 +30,28 @@ public class ExceptionMiddleware
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Unhandled exception for {Method} {Path}",
-                context.Request.Method,
-                context.Request.Path);
+            var (status, title, detail) = ex switch
+            {
+                CollectionDomainException => (
+                    StatusCodes.Status400BadRequest, "Collection rule violated", ex.Message),
+                DbUpdateConcurrencyException => (
+                    StatusCodes.Status409Conflict, "Conflict",
+                    "The data changed while this request was being saved. Retry the request."),
+                _ => (
+                    StatusCodes.Status500InternalServerError, "Internal Server Error",
+                    "An unexpected error occurred.")
+            };
+
+            if (status == StatusCodes.Status500InternalServerError)
+            {
+                _logger.LogError(ex, "Unhandled exception for {Method} {Path}",
+                    context.Request.Method, context.Request.Path);
+            }
+            else
+            {
+                _logger.LogWarning("Request {Method} {Path} failed with {StatusCode}: {Detail}",
+                    context.Request.Method, context.Request.Path, status, detail);
+            }
 
             if (context.Response.HasStarted)
                 throw;
@@ -41,19 +60,19 @@ public class ExceptionMiddleware
 
             var problem = new ProblemDetails
             {
-                Status = 500,
-                Title = "Internal Server Error",
-                Detail = "An unexpected error occurred.",
+                Status = status,
+                Title = title,
+                Detail = detail,
                 Instance = context.Request.Path.ToString()
             };
 
-            context.Response.StatusCode = 500;
+            context.Response.StatusCode = status;
 
             await context.Response.WriteAsJsonAsync(
-    problem,
-    options: null,
-    contentType: "application/problem+json",
-    cancellationToken: context.RequestAborted);
+                problem,
+                options: null,
+                contentType: "application/problem+json",
+                cancellationToken: context.RequestAborted);
         }
     }
 }
