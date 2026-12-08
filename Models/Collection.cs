@@ -28,7 +28,7 @@ public sealed class Collection
         OwnerId = ownerId;
     }
 
-    public void AddItem(int quoteId)
+    public void AddItem(int quoteId, DateTimeOffset addedAt)
     {
         if (_items.Exists(item => item.QuoteId == quoteId))
             throw new CollectionDomainException("This quote is already in the collection.");
@@ -36,7 +36,7 @@ public sealed class Collection
         if (_items.Count >= MaxItems)
             throw new CollectionDomainException("A collection can contain at most 50 items.");
 
-        _items.Add(new CollectionItem(quoteId, DateTimeOffset.UtcNow));
+        _items.Add(new CollectionItem(quoteId, addedAt.ToUniversalTime()));
     }
 
     public bool RemoveItem(int quoteId)

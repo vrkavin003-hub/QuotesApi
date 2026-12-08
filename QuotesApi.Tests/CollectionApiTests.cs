@@ -66,6 +66,25 @@ public sealed class CollectionApiTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AddQuote_PersistsTheInjectedClockTimestamp()
+    {
+        var collection = await CreateCollectionAsync();
+        var quote = await CreateQuoteAsync();
+
+        using var response = await AddQuoteAsync(collection.Id, quote.Id);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var added = Assert.Single((await ReadJsonAsync<CollectionResponse>(response)).Items);
+        Assert.Equal(_factory.Clock.UtcNow, added.AddedAt);
+
+        using var lookup = await Client.GetAsync($"/api/collections/{collection.Id}", Ct);
+        Assert.Equal(HttpStatusCode.OK, lookup.StatusCode);
+        var saved = Assert.Single((await ReadJsonAsync<CollectionResponse>(lookup)).Items);
+        Assert.Equal(_factory.Clock.UtcNow, saved.AddedAt);
+        Assert.Equal(TimeSpan.Zero, saved.AddedAt.Offset);
+    }
+
+    [Fact]
     public async Task AddDuplicateQuote_ReturnsProblemDetailsAndDoesNotChangeSavedItems()
     {
         var collection = await CreateCollectionAsync();
@@ -250,7 +269,7 @@ public sealed class CollectionApiTests : IAsyncDisposable
 
         var collection = new Collection("Nearly full collection", 42);
         foreach (var quote in quotes.Take(49))
-            collection.AddItem(quote.Id);
+            collection.AddItem(quote.Id, _factory.Clock.UtcNow);
 
         var repository = scope.ServiceProvider.GetRequiredService<ICollectionRepository>();
         await repository.AddAsync(collection, Ct);

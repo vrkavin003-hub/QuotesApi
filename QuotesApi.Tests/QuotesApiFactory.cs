@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QuotesApi.Data;
+using QuotesApi.Services;
 
 namespace QuotesApi.Tests;
 
@@ -17,10 +18,15 @@ internal sealed class QuotesApiFactory : WebApplicationFactory<QuoteDbContext>
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(), $"QuotesApi.Tests-{Guid.NewGuid():N}.db");
     private readonly ConcurrentSaveGate _saveGate = new();
 
+    public FakeClock Clock { get; } = new(new DateTimeOffset(2026, 4, 5, 6, 7, 8, TimeSpan.Zero));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services =>
         {
+            services.RemoveAll<IClock>();
+            services.AddSingleton<IClock>(Clock);
+
             services.RemoveAll<IDbContextOptionsConfiguration<QuoteDbContext>>();
             var connection = new SqliteConnectionStringBuilder
             {

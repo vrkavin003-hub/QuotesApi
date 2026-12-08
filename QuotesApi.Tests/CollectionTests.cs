@@ -5,6 +5,8 @@ namespace QuotesApi.Tests;
 
 public sealed class CollectionTests
 {
+    private static readonly DateTimeOffset SampleTimestamp = DateTimeOffset.UnixEpoch;
+
     [Fact]
     public void CreateCollection_SetsNameAndOwnerAndStartsEmpty()
     {
@@ -46,13 +48,27 @@ public sealed class CollectionTests
     [Fact]
     public void AddItem_StoresQuoteIdAndTimestamp()
     {
+        var clock = new FakeClock(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero));
         var collection = new Collection("Favorite quotes", 42);
 
-        collection.AddItem(7);
+        collection.AddItem(7, clock.UtcNow);
 
         var item = Assert.Single(collection.Items);
         Assert.Equal(7, item.QuoteId);
-        Assert.NotEqual(default(DateTimeOffset), item.AddedAt);
+        Assert.Equal(clock.UtcNow, item.AddedAt);
+        Assert.Equal(TimeSpan.Zero, item.AddedAt.Offset);
+    }
+
+    [Fact]
+    public void AddItem_NormalizesSuppliedTimestampToUtc()
+    {
+        var collection = new Collection("Favorite quotes", 42);
+        var suppliedTime = SampleTimestamp.ToOffset(TimeSpan.FromHours(5.5));
+
+        collection.AddItem(7, suppliedTime);
+
+        var item = Assert.Single(collection.Items);
+        Assert.Equal(SampleTimestamp, item.AddedAt);
         Assert.Equal(TimeSpan.Zero, item.AddedAt.Offset);
     }
 
@@ -60,10 +76,10 @@ public sealed class CollectionTests
     public void AddItem_RejectsDuplicateQuoteId()
     {
         var collection = new Collection("Favorite quotes", 42);
-        collection.AddItem(7);
+        collection.AddItem(7, SampleTimestamp);
         var original = Assert.Single(collection.Items);
 
-        Assert.Throws<CollectionDomainException>(() => collection.AddItem(7));
+        Assert.Throws<CollectionDomainException>(() => collection.AddItem(7, SampleTimestamp));
 
         Assert.Same(original, Assert.Single(collection.Items));
     }
@@ -81,7 +97,7 @@ public sealed class CollectionTests
     {
         var collection = CreateFullCollection();
 
-        Assert.Throws<CollectionDomainException>(() => collection.AddItem(51));
+        Assert.Throws<CollectionDomainException>(() => collection.AddItem(51, SampleTimestamp));
 
         Assert.Equal(50, collection.Items.Count);
         Assert.DoesNotContain(collection.Items, item => item.QuoteId == 51);
@@ -91,8 +107,8 @@ public sealed class CollectionTests
     public void RemoveItem_RemovesOnlyTheRequestedItem()
     {
         var collection = new Collection("Favorite quotes", 42);
-        collection.AddItem(7);
-        collection.AddItem(8);
+        collection.AddItem(7, SampleTimestamp);
+        collection.AddItem(8, SampleTimestamp);
 
         Assert.True(collection.RemoveItem(7));
         Assert.Equal(8, Assert.Single(collection.Items).QuoteId);
@@ -102,7 +118,7 @@ public sealed class CollectionTests
     public void RemoveItem_ReturnsFalseForMissingItem()
     {
         var collection = new Collection("Favorite quotes", 42);
-        collection.AddItem(7);
+        collection.AddItem(7, SampleTimestamp);
 
         Assert.False(collection.RemoveItem(8));
         Assert.Equal(7, Assert.Single(collection.Items).QuoteId);
@@ -125,7 +141,7 @@ public sealed class CollectionTests
     {
         var collection = new Collection("Favorite quotes", 42);
         for (var quoteId = 1; quoteId <= 50; quoteId++)
-            collection.AddItem(quoteId);
+            collection.AddItem(quoteId, SampleTimestamp);
 
         return collection;
     }

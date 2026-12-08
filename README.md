@@ -65,7 +65,7 @@ dotnet build .\QuotesApi.Tests\QuotesApi.Tests.csproj -c Release
 dotnet test .\QuotesApi.Tests\QuotesApi.Tests.csproj -c Release --no-build --no-restore -p:TestingPlatformDotnetTestSupport=true
 ```
 
-The 26 xUnit cases cover domain rules, API responses, concurrent updates, and the existing quote routes. Each integration test uses an isolated SQLite database.
+The xUnit tests cover domain rules, API responses, concurrent updates, dependency lifetimes, and the existing quote routes. Integration tests use a fixed clock and an isolated SQLite database.
 
 ## Known limitations
 
